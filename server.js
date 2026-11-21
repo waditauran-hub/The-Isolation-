@@ -10,6 +10,9 @@ const HOST = '0.0.0.0';
 const ROOT = __dirname;
 const MAX_PLAYERS = 9;
 const MAX_MESSAGE = 64 * 1024;
+const GAMESTATE_INTERVAL_MS = 40; // máximo 25 snapshots/s
+const REVIVE_RADIUS = 75;
+const GAMESTATE_MAX_AGE_MS = 2000;
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const rooms = new Map();
 let uid = 0, presenceDirty = false;
@@ -131,27 +134,6 @@ const SURVIVOR_COOLDOWNS={val:[40,35],dan:[45,50],zoe:[45,65],sam:[80,65],abr:[7
 const KILLER_BASIC_COOLDOWN=0.5, LMS_COOLDOWN_MULTIPLIER=0.70;
 const COMBAT_COOLDOWN_CONFIG={survivors:SURVIVOR_COOLDOWNS,killerBasic:KILLER_BASIC_COOLDOWN,lmsMultiplier:LMS_COOLDOWN_MULTIPLIER};
 function capGameCooldowns(d,room){if(!isObj(d)||!Array.isArray(d.p))return;const factor=room&&room.lms?LMS_COOLDOWN_MULTIPLIER:1;for(const p of d.p){if(!isObj(p))continue;if(p.k){if(finite(p.la))p.la=Math.max(0,Math.min(KILLER_BASIC_COOLDOWN*factor,p.la));continue}if(Array.isArray(p.cd))p.cd=p.cd.slice(0,5).map(v=>Math.max(0,finite(v)?v:0));}}
-function protectDownedTransitions(room,d){
- if(!room||!isObj(d)||!Array.isArray(d.p))return;
- const now=Date.now(),previous=room.lastGsPlayers||{},current=d.p;
- const standing=current.some(p=>isObj(p)&&!p.k&&!p.d&&!p.dn&&!p.sp&&!p.e);
- room.downSince=room.downSince||Object.create(null);
- for(const p of current){
-  if(!isObj(p)||typeof p.i!=='string')continue;
-  const id=p.i,was=previous[id];
-  const down=!!(p.dn||p.isDowned||p.state==='downed');
-  if(down){if(!room.downSince[id])room.downSince[id]=now;continue;}
-  if(was&&(was.dn||was.isDowned||was.state==='downed')&&p.d&&standing){
-   const elapsed=now-(room.downSince[id]||now);
-   if(elapsed<30000){p.d=0;p.dn=1;p.l=0;p.hp=0;p.dT=Math.max(1,Math.ceil((30000-elapsed)/1000));}
-  }
-  if(p.d||p.e||p.sp)delete room.downSince[id];
- }
- const next=Object.create(null);
- for(const p of current)if(isObj(p)&&typeof p.i==='string')next[p.i]={d:!!p.d,dn:!!(p.dn||p.isDowned||p.state==='downed'),isDowned:!!p.isDowned,state:p.state,dT:p.dT};
- room.lastGsPlayers=next;
-}
-
 
 const pick1=a=>a[Math.floor(Math.random()*a.length)];
 const humans=R=>Object.keys(R.pl).filter(i=>!R.pl[i].bot);
@@ -180,7 +162,7 @@ function startCharacterSelect(room,roomName){const R=room.R,ids=humans(R);if(!id
  rsys(R,'DATA SELECT: 35 segundos para elegir. El asesino debe confirmar su personaje.');
  roomBroadcast(room,roomName);
  rmsg(room,roomName,'startCharacterSelect',{killerId:R.killerId,killerIsBot:!!(R.killerId&&R.pl[R.killerId]&&R.pl[R.killerId].bot),killerCharacter:R.kid,map:R.map,players:Object.keys(R.pl).map(id=>({id,name:R.pl[id].name,role:R.roles[id]||'s',bot:!!R.pl[id].bot})),time:SELECT_MS,state:R})}
-function startMatch(room,roomName,why){const R=room.R;R.st='play';R.overAt=0;R.selEnd=0;R.selLeft=null;rsys(R,why);roomBroadcast(room,roomName);rmsg(room,roomName,'startMatch',{map:R.map,picks:R.picks,roles:R.roles})}
+function startMatch(room,roomName,why){const R=room.R;room.gameState=null;room.gameStateAt=0;room.downSince=new Map();R.st='play';R.overAt=0;R.selEnd=0;R.selLeft=null;rsys(R,why);roomBroadcast(room,roomName);rmsg(room,roomName,'startMatch',{map:R.map,picks:R.picks,roles:R.roles})}
 function cancelSelect(room,roomName,why){const R=room.R;R.st='lobby';R.ready=false;R.forceStart=false;R.cdEnd=0;R.cd=null;R.selEnd=0;R.picks={};R.conf={};R.roles={};R.killerId=null;R.votes={};R.mapVotes={};for(const id of Object.keys(R.pl))if(R.pl[id].bot)delete R.pl[id];rollRound(R);rsys(R,why);roomBroadcast(room,roomName)}
 function roleList(R,id){return R.mode==='r'?ALL_IDS:R.roles[id]==='k'?KILL_IDS:SURV_IDS}
 function checkAllConfirmed(room,roomName){const R=room.R;if(R.st!=='sel')return;const ids=Object.keys(R.pl);if(!(ids.length&&ids.every(i=>R.conf[i]&&R.picks[i])))return;const now=Date.now();
@@ -217,7 +199,7 @@ function roomAct(room,roomName,s,a){const R=room.R;
 function roomAdmin(room,roomName,s,d){const R=room.R;if(s!==room.host||!isObj(d))return;
  if(d.a==='bot'){if(R.mode==='r')return;R.botMode=!!d.v;if(R.st==='lobby'){R.cdEnd=0;rollRound(R)}rsys(R,R.botMode?'MODO BOT activado: todos son supervivientes contra el asesino IA.':'MODO BOT desactivado: un jugador será el asesino.')}
  else if(d.a==='kick'&&short(d.id,40)&&d.id!==R.host&&R.pl[d.id]){for(const t of room.clients)if(t.pids&&t.pids[roomName]===d.id)rdeny(room,roomName,t,d.id,'Fuiste expulsado/a por el anfitrión');dropPlayer(room,roomName,d.id,' fue expulsado')}
- else if(d.a==='lobby'){room.lms=null;R.overAt=0;R.st='lobby';R.ready=false;R.forceStart=false;R.cdEnd=0;R.cd=null;R.selEnd=0;R.picks={};R.conf={};R.roles={};R.votes={};R.mapVotes={};R.killerId=null;R.kid=null;R.botKiller=false;for(const id of Object.keys(R.pl))if(R.pl[id].bot)delete R.pl[id];rollRound(R)}
+ else if(d.a==='lobby'){room.lms=null;room.gameState=null;room.gameStateAt=0;room.downSince=new Map();if(room.gsTimer){clearTimeout(room.gsTimer);room.gsTimer=null}room.pendingGs=null;R.overAt=0;R.st='lobby';R.ready=false;R.forceStart=false;R.cdEnd=0;R.cd=null;R.selEnd=0;R.picks={};R.conf={};R.roles={};R.votes={};R.mapVotes={};R.killerId=null;R.kid=null;R.botKiller=false;for(const id of Object.keys(R.pl))if(R.pl[id].bot)delete R.pl[id];rollRound(R)}
  else if(d.a==='pub'){R.pub=!!d.v}
  roomBroadcast(room,roomName)}
 function roomTick(room,roomName){const R=room.R;if(!R||R.closed)return;const now=Date.now();if(R.disconnected&&R.disconnected[R.host]){roomBroadcast(room,roomName);return;}if(R.mode==='r'){R.st='play';R.cdEnd=0;R.cd=null;R.selEnd=0;R.selLeft=null;R.botMode=false;R.ready=false;return;}
@@ -257,7 +239,56 @@ function leaveRoom(s,room,disconnected=false){const entry=rooms.get(room);if(!en
    else{R.closed=true;rmsg(entry,room,'st',R);entry.R=null;}
   }else if(R.pl[hid||'']){roomBroadcast(entry,room)}else{roomBroadcast(entry,room)}
  }
- if(s.pids)delete s.pids[room];if(entry.host===s)entry.host=null;if(!entry.clients.size)rooms.delete(room);}
+ if(s.pids)delete s.pids[room];if(entry.host===s)entry.host=null;if(!entry.clients.size){if(entry.gsTimer)clearTimeout(entry.gsTimer);rooms.delete(room);}}
+function protectDownedTransitions(room,gs){
+ if(!gs||!Array.isArray(gs.p))return;
+ const now=Date.now();if(!(room.downSince instanceof Map))room.downSince=new Map();
+ const survivors=gs.p.filter(p=>p&&!p.k);
+ const standingExists=survivors.some(p=>!p.d&&!p.sp&&!p.e&&!p.dn);
+ for(const p of survivors){
+  const id=p.i;if(typeof id!=='string')continue;
+  if(p.dn){
+   if(!room.downSince.has(id)){const remaining=Number.isFinite(p.dT)?Math.max(0,Math.min(30,p.dT)):30;room.downSince.set(id,now-(30-remaining)*1000)}
+   continue;
+  }
+  const since=room.downSince.get(id);
+  if(since!=null&&standingExists&&now-since<30000&&(p.d||p.sp)){
+   const elapsed=Math.max(0,(now-since)/1000);p.d=0;p.sp=0;p.e=0;p.dn=1;p.dT=Math.max(1,Math.ceil(30-elapsed));p.hp=0;p.l=0;
+  }else if(p.d||p.sp||p.e){room.downSince.delete(id)}else if(since!=null){room.downSince.delete(id)}
+ }
+}
+function playerFromGameState(gs,id){
+ if(!gs||!Array.isArray(gs.p))return null;
+ return gs.p.find(p=>p&&p.i===id)||null;
+}
+function queueGameState(room,roomName,data,source){
+ room.pendingGs=data;
+ if(room.gsTimer)return;
+ room.gsTimer=setTimeout(()=>{
+  room.gsTimer=null;
+  const latest=room.pendingGs;room.pendingGs=null;
+  if(!latest)return;
+  for(const target of room.clients)if(target!==source)send(target,{op:'msg',room:roomName,type:'gs',data:latest,peer:source.pid});
+ },GAMESTATE_INTERVAL_MS);
+ if(room.gsTimer.unref)room.gsTimer.unref();
+}
+function handleQuickRevive(s,roomName,room,data){
+ const requesterId=s.pids&&s.pids[roomName],targetId=data&&data.targetId;
+ const R=room.R,gs=room.gameState,now=Date.now();
+ if(!short(requesterId,40)||!short(targetId,40)||requesterId===targetId)return;
+ if(R&&R.st!=='play'||R&&R.mode==='r'||room.state&&room.state.st!=='play'&&!R)return;
+ if(!gs||!room.gameStateAt||now-room.gameStateAt>GAMESTATE_MAX_AGE_MS)return;
+ const roles=R&&R.roles||room.state&&room.state.roles||{};
+ if(roles[requesterId]!=='s'||roles[targetId]!=='s')return;
+ const actor=playerFromGameState(gs,requesterId),target=playerFromGameState(gs,targetId);
+ const standing=p=>!!p&&!p.k&&!p.d&&!p.sp&&!p.e&&!p.dn&&Number.isFinite(p.x)&&Number.isFinite(p.y);
+ if(!standing(actor)||!target||target.k||target.d||target.sp||target.e||!(target.dn===1||target.dn===true)||!Number.isFinite(target.x)||!Number.isFinite(target.y))return;
+ const distance=Math.hypot(actor.x-target.x,actor.y-target.y);if(distance>REVIVE_RADIUS)return;
+ // El servidor actualiza su última instantánea validada y emite el cambio a toda la sala.
+ target.dn=0;target.dT=0;target.hp=20;target.l=20;target.down=false;target.isDowned=false;
+ const event={actorId:requesterId,targetId,x:target.x,y:target.y,hp:20};
+ for(const client of room.clients)send(client,{op:'msg',room:roomName,type:'revivePlayer',data:event,peer:'server'});
+}
 function handleMessage(s,raw){
  const now=Date.now();if(now-s.msgWindow>=1000){s.msgWindow=now;s.msgCount=0;}if(++s.msgCount>70||Buffer.byteLength(raw)>MAX_MESSAGE)return;
  let m;try{m=JSON.parse(raw)}catch{return;}if(!isObj(m))return;
@@ -280,6 +311,7 @@ function handleMessage(s,raw){
  if(m.op!=='emit'||!s.rooms.has(m.room)||!short(m.type,16))return;
  const room=rooms.get(m.room);if(!room||!isObj(m.data))return;
  if(m.type==='chatMessage')return handleChat(s,m.room,room,m.data);
+ if(m.type==='revivePlayer')return handleQuickRevive(s,m.room,room,m.data);
  // Inicio manual: solo el anfitrión real puede adelantar el contador del Lobby.
  if(m.type==='forceStartRound'){const R=room.R,id=s.pids&&s.pids[m.room];if(!R||R.st!=='lobby'||R.mode==='r'||!id||id!==R.host||R.pp[id]!==s.pid||room.host!==s)return;const remaining=R.cdEnd?R.cdEnd-Date.now():Infinity;if(remaining>3000||!R.cdEnd){R.cdEnd=Date.now()+3000;R.forceStart=true;R.ready=true;rsys(R,'El anfitrión inició la ronda.');}roomBroadcast(room,m.room);return;}
  // ALERTA DE ATAQUE: solo el anfitrión puede originarla; el servidor la entrega
@@ -322,10 +354,18 @@ function handleMessage(s,raw){
  else if(['st','gs','deny'].includes(m.type)&&s===room.host)ok=validState(m.type,m.data);
  if(!ok)return;
  if(m.type==='act'&&m.data.t==='join'){s.pids=s.pids||{};if(!s.pids[m.room])s.pids[m.room]=m.data.id;}
- if(m.type==='gs'){protectDownedTransitions(room,m.data);capGameCooldowns(m.data,room);if(room.R&&room.R.st==='play'&&m.data.w&&!room.R.overAt){room.R.overAt=Date.now();room.R.endVr=Math.min(6,Math.max(1,Math.floor(+m.data.vr)||5))}}
+ if(m.type==='gs'){
+  capGameCooldowns(m.data,room);
+  protectDownedTransitions(room,m.data);
+  room.gameState=m.data;room.gameStateAt=Date.now();
+  if(room.R&&room.R.st==='play'&&m.data.w&&!room.R.overAt){room.R.overAt=Date.now();room.R.endVr=Math.min(6,Math.max(1,Math.floor(+m.data.vr)||5))}
+  if(m.data.w){if(room.gsTimer){clearTimeout(room.gsTimer);room.gsTimer=null}room.pendingGs=null;for(const target of room.clients)if(target!==s)send(target,{op:'msg',room:m.room,type:'gs',data:m.data,peer:s.pid});room.lms=null;return}
+  queueGameState(room,m.room,m.data,s);return;
+ }
  if(m.type==='st'){const d=m.data,names={};for(const k of Object.keys(d.pl))if(isObj(d.pl[k]))names[k]=typeof d.pl[k].name==='string'?d.pl[k].name:'';room.state={st:d.st,roles:isObj(d.roles)?d.roles:{},names};if(short(d.host,40)){s.pids=s.pids||{};s.pids[m.room]=d.host;}}
+ // Las posiciones de los clientes solo se envían al anfitrión que ejecuta la simulación.
+ if(m.type==='gp'){if(room.host&&room.host!==s)send(room.host,{op:'msg',room:m.room,type:'gp',data:m.data,peer:s.pid});return;}
  for(const target of room.clients)if(target!==s)send(target,{op:'msg',room:m.room,type:m.type,data:m.data,peer:s.pid});
- if(m.type==='gs'&&m.data.w)room.lms=null;
 }
 setInterval(()=>{if(!presenceDirty)return;presenceDirty=false;const list=[...clients].map(s=>({id:s.pid,presence:s.pres||null}));for(const s of clients)send(s,{op:'peers',list});},750).unref();
 // Heartbeat de aplicación: mantiene activo el WebSocket detrás del proxy de Render.
