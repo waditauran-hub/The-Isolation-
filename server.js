@@ -131,6 +131,27 @@ const SURVIVOR_COOLDOWNS={val:[40,35],dan:[45,50],zoe:[45,65],sam:[80,65],abr:[7
 const KILLER_BASIC_COOLDOWN=0.5, LMS_COOLDOWN_MULTIPLIER=0.70;
 const COMBAT_COOLDOWN_CONFIG={survivors:SURVIVOR_COOLDOWNS,killerBasic:KILLER_BASIC_COOLDOWN,lmsMultiplier:LMS_COOLDOWN_MULTIPLIER};
 function capGameCooldowns(d,room){if(!isObj(d)||!Array.isArray(d.p))return;const factor=room&&room.lms?LMS_COOLDOWN_MULTIPLIER:1;for(const p of d.p){if(!isObj(p))continue;if(p.k){if(finite(p.la))p.la=Math.max(0,Math.min(KILLER_BASIC_COOLDOWN*factor,p.la));continue}if(Array.isArray(p.cd))p.cd=p.cd.slice(0,5).map(v=>Math.max(0,finite(v)?v:0));}}
+function protectDownedTransitions(room,d){
+ if(!room||!isObj(d)||!Array.isArray(d.p))return;
+ const now=Date.now(),previous=room.lastGsPlayers||{},current=d.p;
+ const standing=current.some(p=>isObj(p)&&!p.k&&!p.d&&!p.dn&&!p.sp&&!p.e);
+ room.downSince=room.downSince||Object.create(null);
+ for(const p of current){
+  if(!isObj(p)||typeof p.i!=='string')continue;
+  const id=p.i,was=previous[id];
+  const down=!!(p.dn||p.isDowned||p.state==='downed');
+  if(down){if(!room.downSince[id])room.downSince[id]=now;continue;}
+  if(was&&(was.dn||was.isDowned||was.state==='downed')&&p.d&&standing){
+   const elapsed=now-(room.downSince[id]||now);
+   if(elapsed<30000){p.d=0;p.dn=1;p.l=0;p.hp=0;p.dT=Math.max(1,Math.ceil((30000-elapsed)/1000));}
+  }
+  if(p.d||p.e||p.sp)delete room.downSince[id];
+ }
+ const next=Object.create(null);
+ for(const p of current)if(isObj(p)&&typeof p.i==='string')next[p.i]={d:!!p.d,dn:!!(p.dn||p.isDowned||p.state==='downed'),isDowned:!!p.isDowned,state:p.state,dT:p.dT};
+ room.lastGsPlayers=next;
+}
+
 
 const pick1=a=>a[Math.floor(Math.random()*a.length)];
 const humans=R=>Object.keys(R.pl).filter(i=>!R.pl[i].bot);
@@ -301,7 +322,7 @@ function handleMessage(s,raw){
  else if(['st','gs','deny'].includes(m.type)&&s===room.host)ok=validState(m.type,m.data);
  if(!ok)return;
  if(m.type==='act'&&m.data.t==='join'){s.pids=s.pids||{};if(!s.pids[m.room])s.pids[m.room]=m.data.id;}
- if(m.type==='gs'){capGameCooldowns(m.data,room);if(room.R&&room.R.st==='play'&&m.data.w&&!room.R.overAt){room.R.overAt=Date.now();room.R.endVr=Math.min(6,Math.max(1,Math.floor(+m.data.vr)||5))}}
+ if(m.type==='gs'){protectDownedTransitions(room,m.data);capGameCooldowns(m.data,room);if(room.R&&room.R.st==='play'&&m.data.w&&!room.R.overAt){room.R.overAt=Date.now();room.R.endVr=Math.min(6,Math.max(1,Math.floor(+m.data.vr)||5))}}
  if(m.type==='st'){const d=m.data,names={};for(const k of Object.keys(d.pl))if(isObj(d.pl[k]))names[k]=typeof d.pl[k].name==='string'?d.pl[k].name:'';room.state={st:d.st,roles:isObj(d.roles)?d.roles:{},names};if(short(d.host,40)){s.pids=s.pids||{};s.pids[m.room]=d.host;}}
  for(const target of room.clients)if(target!==s)send(target,{op:'msg',room:m.room,type:m.type,data:m.data,peer:s.pid});
  if(m.type==='gs'&&m.data.w)room.lms=null;
