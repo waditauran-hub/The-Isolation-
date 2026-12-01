@@ -124,7 +124,17 @@ function validPresence(p){if(!isObj(p)||!isObj(p.r))return false;const r=p.r;ret
    El servidor decide los cambios de escena y los envía a TODOS los sockets de la sala al mismo tiempo.
    La simulación dentro de la ronda sigue en el anfitrión (gs/gp/ga), pero el flujo de la sala ya no depende de él. */
 const COUNTDOWN_MS=180000, SELECT_MS=35000, ALLIN_MS=3000, RESULTS_MS=Number(process.env.RESULTS_MS)||90000, SEG_LEN={1:22,2:22,3:23,4:21,5:19,6:21}, REVEAL_MS=1800, KLHOST_CLOSE_MS=27000, MAX_NAME=14;
-const MAPS=['Bosque maldito','Fábrica abandonada','Salón de juegos'];
+const MAPS=['Bosque maldito','Fábrica abandonada','Salón de juegos','Hospital psiquiátrico','Mansión victoriana maldita','Ruinas antiguas','Aldea maldita'];
+
+// Datos de nivel compartidos: el cliente construye geometría y colisiones; el servidor
+// conserva la configuración canónica para validar mapas y futuras sincronizaciones.
+const MAP_LAYOUTS=Object.freeze({
+ 'Hospital psiquiátrico':{size:[9000,6000],spawnPoints:[[620,2850],[755,2850],[890,2850],[620,2995],[755,2995],[890,2995],[620,3140],[755,3140],[890,3140]],killerSpawns:[[8200,5550],[8500,5550],[7900,5550]],missions:[[1250,1900],[3300,1900],[5500,1900],[7800,1900],[1250,4200]],exit:{x:8500,y:0,w:420,h:90}},
+ 'Mansión victoriana maldita':{size:[9000,6000],spawnPoints:[[620,2850],[755,2850],[890,2850],[620,2995],[755,2995],[890,2995],[620,3140],[755,3140],[890,3140]],killerSpawns:[[8200,5550],[8500,5550],[7900,5550]],missions:[[1250,1900],[3450,1900],[5650,1900],[7800,1900],[5650,4300]],exit:{x:8500,y:0,w:420,h:90}},
+ 'Ruinas antiguas':{size:[9000,6000],spawnPoints:[[620,2850],[755,2850],[890,2850],[620,2995],[755,2995],[890,2995],[620,3140],[755,3140],[890,3140]],killerSpawns:[[8200,5550],[8500,5550],[7900,5550]],missions:[[1250,1900],[3450,1900],[5650,1900],[7800,1900],[5000,4300]],exit:{x:8500,y:0,w:420,h:90}},
+ 'Aldea maldita':{size:[9000,6000],spawnPoints:[[620,2850],[755,2850],[890,2850],[620,2995],[755,2995],[890,2995],[620,3140],[755,3140],[890,3140]],killerSpawns:[[8200,5550],[8500,5550],[7900,5550]],missions:[[5500,1900],[3300,1900],[7800,1900],[3300,4300],[7800,4300]],exit:{x:8500,y:0,w:420,h:90}}
+});
+
 const SURV_IDS=['val','dan','zoe','sam','abr','nic','lia','tom'], KILL_IDS=['cos','enl','pay','doc','wlf'], ALL_IDS=SURV_IDS.concat(KILL_IDS);
 // Configuración de cooldowns compartida: el cliente ejecuta la simulación y el servidor limita/sincroniza los valores publicados.
 const SURVIVOR_COOLDOWNS={val:[40,35],dan:[45,50],zoe:[45,65],sam:[80,65],abr:[70,70],nic:[75,60],lia:[65,65],tom:[65,65]};

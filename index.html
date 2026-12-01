@@ -799,6 +799,7 @@ function mapMusicResume(){const a=MAPM.el;if(!a||!MAPM.src||set.musOn===false||!
 function mapMusicUnlock(){MAPM.unlocked=true;MAPM.blocked=false;if(MAPM.src&&scene!=='sel'&&scene!=='lobby'&&scene!=='play')return;if(MAPM.src&&MAPM.el&&MAPM.el.paused){MAPM.el.volume=mapMusicVolume();const q=MAPM.el.play();if(q&&q.catch)q.catch(()=>{MAPM.blocked=true})}}
 function mapKey(){
  const raw=String((R&&R.map)||(G&&G.mapName)||'Bosque maldito').toLowerCase();
+ if(raw.includes('hospital'))return 'hospital';if(raw.includes('mansión')||raw.includes('mansion'))return 'mansion';if(raw.includes('ruinas'))return 'ruins';if(raw.includes('aldea'))return 'village';
  if(raw.includes('salón')||raw.includes('salon')||raw.includes('arcade')||raw.includes('juego'))return 'salon';
  if(raw.includes('fábrica')||raw.includes('fabrica')||raw.includes('factory'))return 'fabrica';
  return 'bosque';
@@ -1948,7 +1949,7 @@ function srvUrl(){let u='';try{u=localStorage.getItem('sv_srv')||''}catch(e){}u=
 async function initNet(){net=null;const u=srvUrl();if(u){try{net=await wsNet(u)}catch(e){net=null}}if(!net){try{const c=window.claude;if(c&&c.use)net=await c.use('room')}catch(e){net=null}}$('#netst').textContent=net?'● Servidor en línea':'○ Sin servidor: solo modo individual';if(net)net.onPeers(()=>{if(scene=='pub')renderPub()})}
 const need=()=>R.solo?1:R.mode=='r'?1:2;
 function newRoom(solo){const code=Array.from({length:5},()=>rnd('ABCDEFGHJKLMNPQRSTUVWXYZ23456789')).join('');
- return{code,nm:'Sala de '+me.name,host:me.id,pub:true,map:'Bosque maldito',nextMap:rnd(['Bosque maldito','Fábrica abandonada','Salón de juegos']),nextKiller:null,killerId:null,mode,nk:1,st:'lobby',pl:{},votes:{},mapVotes:{},roles:{},picks:{},conf:{},hist:[],chat:[],ready:false,cdEnd:0,cd:null,solo,botMode:!!set.botMode,botKiller:false,kid:null,closed:false}}
+ return{code,nm:'Sala de '+me.name,host:me.id,pub:true,map:'Bosque maldito',nextMap:rnd(['Bosque maldito','Fábrica abandonada','Salón de juegos','Hospital psiquiátrico','Mansión victoriana maldita','Ruinas antiguas','Aldea maldita']),nextKiller:null,killerId:null,mode,nk:1,st:'lobby',pl:{},votes:{},mapVotes:{},roles:{},picks:{},conf:{},hist:[],chat:[],ready:false,cdEnd:0,cd:null,solo,botMode:!!set.botMode,botKiller:false,kid:null,closed:false}}
 function addP(id,name,sk,looks,ch){R.pl[id]={name,x:.2+Math.random()*.6,y:.3+Math.random()*.6,sk:sk||'basic',looks:looks||{},ch:ch||'val',say:'',sayT:0};if(R.st==='lobby')rollNextRound()}
 function sys(m){R.chat.push({s:1,m,t:Date.now()});R.chat=R.chat.slice(-40)}
 async function openRoom(solo){R=newRoom(solo);isHost=true;addP(me.id,me.name,prof.eq,prof.looks,prof.lastCh);sys('Sala creada. Comparte el código '+R.code+'.');
@@ -2002,7 +2003,7 @@ async function copyRoomCode(){if(!R||R.solo)return;const code=R.code;let ok=fals
  if(!ok){try{const ta=document.createElement('textarea');ta.value=code;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,99);ok=document.execCommand('copy');ta.remove()}catch(e){}}
  const b=$('#roomCodeBox'),h=$('#roomCodeHint');h.textContent=ok?'¡Copiado!':'Código: '+code;b.classList.add('ok');clearTimeout(copyRoomCode.t);copyRoomCode.t=setTimeout(()=>{h.textContent='Tocar para copiar';b.classList.remove('ok')},1600)}
 function setRoomBot(v){if(!R||!isHost||R.solo)return;if(srvMode()){R.botMode=!!v;lastKey='';srvEmit('adm',{a:'bot',v:!!v});return}R.botMode=!!v;if(R.st==='lobby'){R.cdEnd=0;R.cd=null;rollNextRound()}sys(R.botMode?'MODO BOT activado: todos son supervivientes contra el asesino IA.':'MODO BOT desactivado: un jugador será el asesino.');lastKey='';tick()}
-function rollNextRound(){const ids=Object.keys(R.pl),maps=['Bosque maldito','Fábrica abandonada','Salón de juegos'];R.nextMap=rnd(maps);R.map=R.nextMap;R.botKiller=roomBot();const prev=R.hist.length?(R.hist[R.hist.length-1].ids||[]):[];let pool=ids.filter(id=>!prev.includes(id));if(!pool.length)pool=ids.slice();R.nextKiller=R.botKiller?null:(pool.length?rnd(pool):null);R.kid=null;R.killerId=null;}
+function rollNextRound(){const ids=Object.keys(R.pl),maps=['Bosque maldito','Fábrica abandonada','Salón de juegos','Hospital psiquiátrico','Mansión victoriana maldita','Ruinas antiguas','Aldea maldita'];R.nextMap=rnd(maps);R.map=R.nextMap;R.botKiller=roomBot();const prev=R.hist.length?(R.hist[R.hist.length-1].ids||[]):[];let pool=ids.filter(id=>!prev.includes(id));if(!pool.length)pool=ids.slice();R.nextKiller=R.botKiller?null:(pool.length?rnd(pool):null);R.kid=null;R.killerId=null;}
 function startSelect(){const ids=Object.keys(R.pl);if(!ids.length)return;
  R.votes={};R.mapVotes={};
  R.roles={};R.picks={};R.conf={};R.killerId=null;R.kid=null;
@@ -2056,7 +2057,7 @@ function renderLobby(){const ids=Object.keys(R.pl),n=ids.length;
  $('#nextKillerList').innerHTML=roomBot()?'<div class="killer-entry"><span>★ SIGUIENTE ASESINO • BOT / IA</span></div>':(nextId?`<div class="killer-entry"><span>★ ${esc(R.pl[nextId]?.name||'JUGADOR')}</span></div>`:'<div class="killer-entry">ESPERANDO JUGADORES…</div>');
  const shown=R.nextMap||R.map||'Bosque maldito';
  $('#mapName').textContent=shown.toUpperCase();
- $('#mapPreview').style.background=shown==='Fábrica abandonada'?'repeating-linear-gradient(0deg,#201c20 0 12px,#60413b 13px 15px),linear-gradient(120deg,#120d10,#7a3328)':shown==='Salón de juegos'?'repeating-linear-gradient(90deg,#21152b 0 24px,#4b2747 25px 27px),linear-gradient(#160d20,#5c2030)':'repeating-conic-gradient(#4c4a22 0 25%,#28271a 0 50%) 0/38px 38px,linear-gradient(#130c0b,#75402b)';
+ const previews={'Hospital psiquiátrico':'repeating-conic-gradient(#aeb9b5 0 25%,#626f70 0 50%) 0/32px 32px,linear-gradient(#182326,#637779)','Mansión victoriana maldita':'repeating-linear-gradient(0deg,#321a25 0 18px,#684039 19px 21px),linear-gradient(120deg,#120c14,#6b3c35)','Ruinas antiguas':'repeating-conic-gradient(#49645b 0 25%,#243b39 0 50%) 0/36px 36px,linear-gradient(#0c2428,#37605b)','Aldea maldita':'repeating-linear-gradient(45deg,#3d3025 0 14px,#57432d 15px 17px),linear-gradient(#151811,#655238)'};$('#mapPreview').style.background=previews[shown]||(shown==='Fábrica abandonada'?'repeating-linear-gradient(0deg,#201c20 0 12px,#60413b 13px 15px),linear-gradient(120deg,#120d10,#7a3328)':shown==='Salón de juegos'?'repeating-linear-gradient(90deg,#21152b 0 24px,#4b2747 25px 27px),linear-gradient(#160d20,#5c2030)':'repeating-conic-gradient(#4c4a22 0 25%,#28271a 0 50%) 0/38px 38px,linear-gradient(#130c0b,#75402b)');
  $('#mapVote').innerHTML='';$('#lobbyUI').classList.toggle('on',scene==='lobby');
  const oldTabs=$$('#pnl .tabs button');oldTabs.forEach(b=>{b.style.display=b.dataset.t==='t0'?'':'none'});
  $('#t1').innerHTML='<p>El próximo asesino se asigna aleatoriamente.</p>';
@@ -2260,7 +2261,7 @@ function buildMapSpatial(M){
  const entry=(type,o)=>({type,o});
  M.walls.forEach(o=>{const e=entry('wall',o);put(bins,e,{x:o.x,y:o.y,w:o.w,h:o.h});put(coll,o,{x:o.x,y:o.y,w:o.w,h:o.h})});
  // Decoración con volumen físico. Los elementos puramente ambientales siguen siendo atravesables.
- const solidKinds=new Set(['rock','log','tent','table','bed','desk','shelf','backpack','barrel','pallet','tank','press','gear','rack','crate','forklift','conveyor','boiler','arcademachine','sofa','carousel','slide','mascot','block','toy','prize']);
+ const solidKinds=new Set(['rock','log','tent','table','bed','desk','shelf','backpack','barrel','pallet','tank','press','gear','rack','crate','forklift','conveyor','boiler','arcademachine','sofa','carousel','slide','mascot','block','toy','prize','fireplace','well','statue','fence']);
  const protectedPts=[...(M.spawnPoints||[]),...(M.miss||[]),...(M.hides||[]),M.exit].filter(Boolean);
  const seenProps=new Set();
  for(const o of [...(M.decor||[]),...(M.landmarks||[])]){
@@ -2512,7 +2513,7 @@ PK.cable2=(c,o,x,y,w,h)=>{c.lineCap='round';for(let i=0;i<3;i++){c.strokeStyle=[
 
 /* ----- RENDER: despacho y mejoras de suelo ----- */
 function drawMapProp(c,o,style){const f=PK[o.k];if(f){c.save();f(c,o,o.x,o.y,o.w||100,o.h||80,(G&&G.vfx)?G.vfx.t:0);c.restore()}else drawMapProp0(c,o,style)}
-function drawGroundDetail(c,style,camx,camy,vw,vh){const st=140,x0=Math.floor(camx/st)*st,y0=Math.floor(camy/st)*st;c.save();for(let y=y0;y<camy+vh+st;y+=st)for(let x=x0;x<camx+vw+st;x+=st){const a=mapHash(x/st+31,y/st+7),b=mapHash(x/st+3,y/st+91),px=x+a*st,py=y+b*st;if(style==='forest'){if(a>.55){c.fillStyle='rgba(95,70,35,'+(.12+b*.14)+')';for(let i=0;i<5;i++){c.beginPath();c.ellipse(px+i*9-18,py+(i%2)*7,7,3.5,i,0,7);c.fill()}}if(b>.82){c.fillStyle='rgba(20,30,18,.4)';c.beginPath();c.ellipse(px,py,40+a*40,16+b*12,a*3,0,7);c.fill()}if(a<.12){c.strokeStyle='rgba(90,120,70,.35)';c.lineWidth=2;for(let i=0;i<6;i++){c.beginPath();c.moveTo(px+i*6,py);c.lineTo(px+i*6+(i%2?4:-4),py-12);c.stroke()}}}else if(style==='factory'){if(a>.7){c.fillStyle='rgba(15,18,20,.35)';c.beginPath();c.ellipse(px,py,30+b*60,14+a*18,a*3,0,7);c.fill()}if(b>.88){c.fillStyle='rgba(60,95,105,.28)';c.beginPath();c.ellipse(px,py,40+a*50,18+b*10,0,0,7);c.fill();c.fillStyle='rgba(190,225,235,.1)';c.beginPath();c.ellipse(px-8,py-4,16,5,0,0,7);c.fill()}if(a<.1){_crack(c,px,py,60,40,2)}if(a>.45&&a<.5){c.fillStyle='rgba(120,70,30,.3)';c.fillRect(px,py,26,5)}}else{if(a>.6){const cols=['#ff5ab8','#4dd7e9','#f3c94e','#9b79df'];c.fillStyle=cols[(a*40|0)%4]+'88';for(let i=0;i<4;i++){c.beginPath();c.arc(px+i*13,py+(i%2)*9,2.5,0,7);c.fill()}}if(b>.9){c.fillStyle='rgba(10,8,24,.35)';c.beginPath();c.ellipse(px,py,26,12,0,0,7);c.fill()}}}c.restore()}
+function drawGroundDetail(c,style,camx,camy,vw,vh){const st=140,x0=Math.floor(camx/st)*st,y0=Math.floor(camy/st)*st;c.save();for(let y=y0;y<camy+vh+st;y+=st)for(let x=x0;x<camx+vw+st;x+=st){const a=mapHash(x/st+31,y/st+7),b=mapHash(x/st+3,y/st+91),px=x+a*st,py=y+b*st;if(style==='forest'||style==='village'||style==='manor'||style==='hospital'||style==='ruins'){if(a>.55){c.fillStyle='rgba(95,70,35,'+(.12+b*.14)+')';for(let i=0;i<5;i++){c.beginPath();c.ellipse(px+i*9-18,py+(i%2)*7,7,3.5,i,0,7);c.fill()}}if(b>.82){c.fillStyle='rgba(20,30,18,.4)';c.beginPath();c.ellipse(px,py,40+a*40,16+b*12,a*3,0,7);c.fill()}if(a<.12){c.strokeStyle='rgba(90,120,70,.35)';c.lineWidth=2;for(let i=0;i<6;i++){c.beginPath();c.moveTo(px+i*6,py);c.lineTo(px+i*6+(i%2?4:-4),py-12);c.stroke()}}}else if(style==='factory'){if(a>.7){c.fillStyle='rgba(15,18,20,.35)';c.beginPath();c.ellipse(px,py,30+b*60,14+a*18,a*3,0,7);c.fill()}if(b>.88){c.fillStyle='rgba(60,95,105,.28)';c.beginPath();c.ellipse(px,py,40+a*50,18+b*10,0,0,7);c.fill();c.fillStyle='rgba(190,225,235,.1)';c.beginPath();c.ellipse(px-8,py-4,16,5,0,0,7);c.fill()}if(a<.1){_crack(c,px,py,60,40,2)}if(a>.45&&a<.5){c.fillStyle='rgba(120,70,30,.3)';c.fillRect(px,py,26,5)}}else{if(a>.6){const cols=['#ff5ab8','#4dd7e9','#f3c94e','#9b79df'];c.fillStyle=cols[(a*40|0)%4]+'88';for(let i=0;i<4;i++){c.beginPath();c.arc(px+i*13,py+(i%2)*9,2.5,0,7);c.fill()}}if(b>.9){c.fillStyle='rgba(10,8,24,.35)';c.beginPath();c.ellipse(px,py,26,12,0,0,7);c.fill()}}}c.restore()}
 
 /* ===== RENOVACIÓN VISUAL: GENERACIÓN DETERMINISTA DE ESCENARIOS ===== */
 function enrichMap(M){
@@ -2682,7 +2683,72 @@ function labelMapSectors(M){
  M.rooms.forEach(r=>{if(M.style==='factory')r.sector=r.floor==='lab'?'Laboratorio':r.floor==='boiler'?'Energía':r.floor==='control'?'Control eléctrico':r.floor==='metal'?'Producción / almacenamiento':'Mantenimiento';else if(M.style==='arcade')r.sector=r.floor==='dark'?'Mantenimiento':r.floor==='funhouse'?'Atracciones abandonadas':'Entretenimiento';});
  return M;
 }
-function mkBosque(){const M=R&&R.map=='Fábrica abandonada'?mkFabrica():R&&R.map=='Salón de juegos'?mkArcade():mkBosqueBase();M.miss.forEach(m=>{m.state=m.done?'completed':'pending'});return buildMapSpatial(labelMapSectors(enrichMap(M)))}
+
+/* ===== CUATRO ESCENARIOS NUEVOS · 9000 x 6000 =====
+   Estructura modular: muros sólidos separados de decoración ambiental atravesable. */
+function mkNewMap(id){
+ const cfg={
+  hospital:{name:'Hospital psiquiátrico',style:'hospital',floor:'clinic',zones:[
+   [300,650,1850,1750,'Recepción central','tile'],[2450,650,1700,1750,'Internación norte','clinic'],[4650,650,1700,1750,'Quirófano','tile'],[6850,650,1800,1750,'Pasillo de generadores','clinic'],[300,3650,1850,1650,'Internación sur','clinic']],
+   rooms:[[300,650,1850,1750,'RECEPCIÓN CENTRAL','south'],[2450,650,1700,1750,'INTERNACIÓN NORTE','south'],[4650,650,1700,1750,'QUIRÓFANO','south'],[6850,650,1800,1750,'PASILLO DE GENERADORES','south'],[300,3650,1850,1650,'INTERNACIÓN SUR','north']],
+   miss:[['hos_recep','Restaurar recepción',1250,1900],['hos_norte','Revisar internación norte',3300,1900],['hos_quiro','Reactivar quirófano',5500,1900],['hos_gen','Encender generadores',7800,1900],['hos_sur','Revisar internación sur',1250,4200]],
+   lights:[[1150,1150,'180,220,220'],[3300,1150,'160,210,220'],[5500,1150,'190,220,220'],[7700,1150,'160,210,220'],[1150,4200,'160,210,220']]},
+  mansion:{name:'Mansión victoriana maldita',style:'manor',floor:'wood',zones:[[300,650,1900,1750,'Vestíbulo','wood'],[2550,650,1850,1750,'Biblioteca','wood'],[4750,650,1850,1750,'Comedor','wood'],[6950,650,1700,1750,'Salón de chimenea','wood'],[4750,3650,1850,1550,'Jardín trasero','gravel']],
+   rooms:[[300,650,1900,1750,'VESTÍBULO PRINCIPAL','south'],[2550,650,1850,1750,'BIBLIOTECA OSCURA','south'],[4750,650,1850,1750,'COMEDOR','south'],[6950,650,1700,1750,'SALÓN DE CHIMENEA','south']],
+   miss:[['man_hall','Explorar el vestíbulo',1250,1900],['man_lib','Ordenar la biblioteca',3450,1900],['man_dine','Investigar el comedor',5650,1900],['man_fire','Revisar la chimenea',7800,1900],['man_garden','Abrir el portón del jardín',5650,4300]],
+   lights:[[1250,1150,'255,190,115'],[3450,1150,'220,175,115'],[5650,1150,'255,180,105'],[7800,1150,'220,160,100'],[5650,4200,'170,190,120']]},
+  ruins:{name:'Ruinas antiguas',style:'ruins',floor:'stone',zones:[[300,650,1900,1750,'Altar central','stone'],[2550,650,1850,1750,'Galería de columnas','stone'],[4750,650,1850,1750,'Cámara inundada','water'],[6950,650,1700,1750,'Pasadizos','stone'],[3650,3650,2700,1550,'Cámara inferior','water']],
+   rooms:[[300,650,1900,1750,'ALTAR CENTRAL','south'],[2550,650,1850,1750,'GALERÍA DE COLUMNAS','south'],[4750,650,1850,1750,'CÁMARA DE AGUA','south'],[6950,650,1700,1750,'PASADIZOS DE PIEDRA','south']],
+   miss:[['rui_altar','Activar el altar',1250,1900],['rui_col','Alinear las columnas',3450,1900],['rui_water','Restaurar el mecanismo de agua',5650,1900],['rui_pass','Descifrar los jeroglíficos',7800,1900],['rui_lower','Activar la cámara inferior',5000,4300]],
+   lights:[[1250,1150,'90,190,170'],[3450,1150,'120,180,140'],[5650,1150,'70,190,180'],[7800,1150,'110,170,130'],[5000,4200,'65,160,170']]},
+  village:{name:'Aldea maldita',style:'village',floor:'gravel',zones:[[250,650,1750,1700,'Plaza oeste','gravel'],[2450,650,1700,1700,'Casa norte','wood'],[4650,650,1700,1700,'Plaza central','gravel'],[6850,650,1850,1700,'Casa este','wood'],[2450,3650,1700,1600,'Casa sur','wood'],[6850,3650,1850,1600,'Casa del molino','wood']],
+   rooms:[[2450,650,1700,1700,'CASA ABANDONADA I','south'],[6850,650,1850,1700,'CASA ABANDONADA II','south'],[2450,3650,1700,1600,'CASA ABANDONADA III','north'],[6850,3650,1850,1600,'CASA ABANDONADA IV','north']],
+   miss:[['vil_well','Investigar el pozo',5500,1900],['vil_north','Revisar la casa norte',3300,1900],['vil_east','Buscar provisiones',7800,1900],['vil_south','Reparar la casa sur',3300,4300],['vil_mill','Activar el molino',7800,4300]],
+   lights:[[1200,1400,'210,175,110'],[3300,1150,'210,165,100'],[5500,1900,'210,180,115'],[7800,1150,'210,165,100'],[7800,4300,'180,150,100']]}
+ }[id];
+ if(!cfg)return null;
+ const M=mapBase(cfg.style,cfg.style),W=M.wall;
+ M.zones.push({x:0,y:0,w:9000,h:6000,style:cfg.floor});
+ cfg.zones.forEach(z=>M.zones.push({x:z[0],y:z[1],w:z[2],h:z[3],style:z[5]}));
+ // Las salas se conectan mediante puertas amplias; los corredores centrales permanecen despejados.
+ cfg.rooms.forEach((r,i)=>addRoomBox(M,r[0],r[1],r[2],r[3],r[4],r[5],id==='hospital'?'clinic':id==='mansion'?'wood':id==='ruins'?'stone':'wood',.5,310));
+ M.paths=[{points:M.mainRoute,width:250,kind:'main'},
+  {points:[{x:1100,y:3000},{x:1200,y:2450},{x:2100,y:2850},{x:3300,y:3000},{x:4300,y:2750}],width:230,kind:'side'},
+  {points:[{x:3000,y:3000},{x:3300,y:3500},{x:4300,y:3900},{x:5500,y:3500},{x:6600,y:3000}],width:220,kind:'side'},
+  {points:[{x:5000,y:3000},{x:5300,y:2450},{x:6500,y:2500},{x:7700,y:3000},{x:8300,y:3500}],width:220,kind:'side'}];
+ // Coberturas sólidas pegadas a bordes de salas; los pasillos centrales quedan libres.
+ if(id==='hospital'){
+  for(const [x,y] of [[420,900],[1770,900],[420,2050],[1770,2050],[2570,900],[3980,900],[2570,2050],[3980,2050],[4770,900],[6150,900],[4770,2050],[6150,2050],[6970,900],[8370,900],[6970,2050],[8370,2050],[420,3900],[1770,3900],[420,5050],[1770,5050]])M.decor.push({k:'bed',x,y,w:170,h:85});
+  [[800,800],[1200,800],[1600,800],[3000,800],[3500,800],[5100,800],[5700,800],[7300,800],[7900,800]].forEach(([x,y])=>M.decor.push({k:'desk',x,y,w:120,h:75}));
+  [[700,1500],[1500,1500],[2900,1500],[3800,1500],[5100,1500],[6100,1500],[7300,1500],[8200,1500]].forEach(([x,y])=>M.decor.push({k:'shelf',x,y,w:100,h:150}));
+ }else if(id==='mansion'){
+  for(let i=0;i<5;i++){M.decor.push({k:'shelf',x:2700+i*300,y:850,w:90,h:430},{k:'shelf',x:2700+i*300,y:1800,w:90,h:430})}
+  M.decor.push({k:'table',x:5200,y:1250,w:850,h:150},{k:'sofa',x:7100,y:850,w:240,h:130},{k:'sofa',x:8100,y:1950,w:240,h:130},{k:'fireplace',x:7550,y:780,w:330,h:150});
+  [[5000,3850],[5450,3850],[5900,3850],[6350,3850],[5000,4850],[5450,4850],[5900,4850],[6350,4850]].forEach(([x,y])=>M.decor.push({k:'rock',x,y,w:70,h:90}));
+ }else if(id==='ruins'){
+  [[2850,950],[3650,950],[2850,2050],[3650,2050],[5000,950],[6250,950],[5000,2050],[6250,2050],[7150,950],[8200,950],[7150,2050],[8200,2050]].forEach(([x,y])=>M.decor.push({k:'rock',x,y,w:110,h:170}));
+  M.landmarks.push({k:'statue',x:900,y:1000,w:240,h:360},{k:'statue',x:4050,y:1900,w:240,h:360},{k:'statue',x:7400,y:1900,w:240,h:360});M.decor.push({k:'plankbridge',x:4300,y:2800,w:820,h:150},{k:'plankbridge',x:5900,y:3550,w:720,h:145});
+  [[4900,2800,500,240],[5600,3550,550,230],[6500,2800,450,220]].forEach(([x,y,w,h])=>M.zones.push({x,y,w,h,style:'water'}));
+ }else{
+  // Cuatro casas con interior accesible y puertas anchas; la plaza y los caminos quedan abiertos.
+  [[2600,820],[7000,820],[2600,3820],[7000,3820]].forEach(([x,y],i)=>{M.decor.push({k:'bed',x:x+150,y:y+260,w:220,h:100},{k:'table',x:x+1050,y:y+280,w:180,h:110},{k:'shelf',x:x+1350,y:y+900,w:100,h:180});});
+  M.landmarks.push({k:'well',x:5100,y:1250,w:440,h:440});
+  [[1800,1200],[1800,1700],[6450,1200],[6450,1700],[1800,4200],[6450,4200]].forEach(([x,y])=>M.decor.push({k:'fence',x,y,w:260,h:55}));
+  [[1000,1000],[2100,2900],[4400,3000],[6500,3000],[8300,3000],[4400,5000],[8500,5000]].forEach(([x,y])=>M.decor.push({k:'tree',x,y,w:90,h:140}));
+ }
+ // Decoración ambiental atravesable: manchas, papeles, alfombras, charcos y marcas.
+ for(let i=0;i<95;i++){const x=450+(i*733%8100),y=420+(i*947%5100);M.decor.push({k:id==='mansion'?'carpet':id==='ruins'?'puddle':id==='hospital'?'stain':'mud',x,y,w:70+(i%4)*28,h:28+(i%3)*16,small:true})}
+ M.hides.push(...[[2100,2800],[4200,2500],[6500,3300],[8500,4600],[1200,4700],[3500,5000],[5600,5000],[7800,5000],[1100,1200],[4300,1200],[6500,1200],[8500,1200]].map(([x,y])=>({x,y,r:36})));
+ M.miss=cfg.miss.map((a,i)=>({id:a[0],main:true,n:a[1],x:a[2],y:a[3],d:i===4?'media':'fácil',t:i%2?'seq':'order',k:3+(i%2),ic:['⚙️','🔎','🔋','🗝️','📡'][i],clue:'Completa la secuencia para restablecer el sector.'}));M.miss.forEach(m=>{m.sec=MSEC[m.d];m.progress=0});
+ M.spawnPoints=Array.from({length:9},(_,i)=>({x:620+(i%3)*135,y:2850+Math.floor(i/3)*145}));M.spawn=M.spawnPoints[0];
+ M.killerSpawns=[{x:8200,y:5550},{x:8500,y:5550},{x:7900,y:5550}];M.killerSpawn=M.killerSpawns[0];
+ M.exit={x:8500,y:0,w:420,h:90,label:'SALIDA'};addSpawnRouteWaypoints(M);
+ M.lights=cfg.lights.map((a,i)=>({x:a[0],y:a[1],r:210,a:.32,color:a[2],phase:i*.8,flicker:id==='hospital'?.12:.06}));
+ M.fog=id==='ruins'||id==='hospital'?[{x:2600,y:3000,r:340},{x:5900,y:3200,r:380},{x:8000,y:3000,r:320}]:[];
+ return M;
+}
+
+function mkBosque(){const nm=R&&R.map||'';const id=nm==='Hospital psiquiátrico'?'hospital':nm==='Mansión victoriana maldita'?'mansion':nm==='Ruinas antiguas'?'ruins':nm==='Aldea maldita'?'village':null;const M=id?mkNewMap(id):nm==='Fábrica abandonada'?mkFabrica():nm==='Salón de juegos'?mkArcade():mkBosqueBase();M.miss.forEach(m=>{m.state=m.done?'completed':'pending'});return buildMapSpatial(labelMapSectors(enrichMap(M)))}
 
 function hit(x,y,r,hop){
  const M=G.M;if(x<r||y<r||x>M.WW-r||y>M.HH-r)return true;
@@ -2956,8 +3022,8 @@ function drawFloorZone(c,z,style,camx,camy,vw,vh){
  c.save();c.beginPath();c.rect(x,y,r-x,b-y);c.clip();c.fillStyle=colors[style]||'#252b31';c.fillRect(x,y,r-x,b-y);
  if(style==='water'){
   const g=c.createLinearGradient(x,y,r,b);g.addColorStop(0,'#173c49');g.addColorStop(.5,'#0b2633');g.addColorStop(1,'#193c45');c.fillStyle=g;c.fillRect(x,y,r-x,b-y);c.strokeStyle='rgba(130,190,205,.20)';c.lineWidth=3;for(let yy=Math.floor(y/72)*72;yy<b;yy+=72){c.beginPath();c.moveTo(x,yy+mapHash(yy,1)*18);c.bezierCurveTo(x+(r-x)*.3,yy-12,x+(r-x)*.65,yy+20,r,yy+mapHash(yy,2)*16);c.stroke()}
- }else if(style==='checker'||style==='tile'||style==='funhouse'){
-  const step=style==='checker'?112:96;for(let yy=Math.floor(y/step)*step;yy<b;yy+=step)for(let xx=Math.floor(x/step)*step;xx<r;xx+=step){const n=((xx/step|0)+(yy/step|0))%2;c.fillStyle=style==='checker'?(n?'rgba(255,255,255,.075)':'rgba(25,20,40,.24)'):style==='funhouse'?(n?'rgba(255,70,175,.08)':'rgba(30,210,240,.06)'):(n?'rgba(210,190,255,.07)':'rgba(5,5,18,.13)');c.fillRect(xx,yy,step,step)}
+ }else if(style==='clinic'||style==='stone'||style==='checker'||style==='tile'||style==='funhouse'){
+  const step=style==='checker'?112:style==='clinic'?84:style==='stone'?128:96;for(let yy=Math.floor(y/step)*step;yy<b;yy+=step)for(let xx=Math.floor(x/step)*step;xx<r;xx+=step){const n=((xx/step|0)+(yy/step|0))%2;c.fillStyle=style==='clinic'?(n?'rgba(230,235,230,.12)':'rgba(20,30,32,.20)'):style==='stone'?(n?'rgba(120,150,130,.10)':'rgba(0,0,0,.18)'):style==='checker'?(n?'rgba(255,255,255,.075)':'rgba(25,20,40,.24)'):style==='funhouse'?(n?'rgba(255,70,175,.08)':'rgba(30,210,240,.06)'):(n?'rgba(210,190,255,.07)':'rgba(5,5,18,.13)');c.fillRect(xx,yy,step,step)}
  }else if(style==='wood'||style==='camp'){
   c.strokeStyle='rgba(190,145,95,.16)';c.lineWidth=3;for(let yy=Math.floor(y/48)*48;yy<b;yy+=48){c.beginPath();c.moveTo(x,yy);c.lineTo(r,yy);c.stroke();for(let xx=Math.floor(x/210)*210;xx<r;xx+=210){c.beginPath();c.moveTo(xx,yy);c.lineTo(xx,yy+48);c.stroke()}}
  }else{
@@ -2967,14 +3033,15 @@ function drawFloorZone(c,z,style,camx,camy,vw,vh){
  c.restore();
 }
 function drawMapPath(c,p,style){const pts=p.points||[];if(pts.length<2)return;c.save();c.lineCap=p.kind==='main'?'butt':'round';c.lineJoin='round';
- if(style==='forest'){c.strokeStyle=p.kind==='main'?'#4c3a27':'#55412c';c.lineWidth=p.width;c.beginPath();pts.forEach((v,i)=>i?c.lineTo(v.x,v.y):c.moveTo(v.x,v.y));c.stroke();c.strokeStyle='rgba(150,125,85,.25)';c.lineWidth=Math.max(4,p.width*.12);c.setLineDash([34,48]);c.stroke();c.setLineDash([])}
+ if(style==='forest'||style==='village'||style==='manor'){c.strokeStyle=p.kind==='main'?'#4c3a27':'#55412c';c.lineWidth=p.width;c.beginPath();pts.forEach((v,i)=>i?c.lineTo(v.x,v.y):c.moveTo(v.x,v.y));c.stroke();c.strokeStyle='rgba(150,125,85,.25)';c.lineWidth=Math.max(4,p.width*.12);c.setLineDash([34,48]);c.stroke();c.setLineDash([])}
  else if(style==='factory'){c.strokeStyle='#252e34';c.lineWidth=p.width;c.beginPath();pts.forEach((v,i)=>i?c.lineTo(v.x,v.y):c.moveTo(v.x,v.y));c.stroke();c.strokeStyle='rgba(210,175,85,.38)';c.lineWidth=5;c.setLineDash([42,34]);c.stroke();c.setLineDash([]);c.strokeStyle='rgba(190,205,215,.13)';c.lineWidth=p.width*.82;c.beginPath();pts.forEach((v,i)=>i?c.lineTo(v.x,v.y):c.moveTo(v.x,v.y));c.stroke()}
+ else if(style==='hospital'||style==='ruins'){c.strokeStyle=style==='hospital'?'#56696b':'#3d655d';c.lineWidth=p.width;c.beginPath();pts.forEach((v,i)=>i?c.lineTo(v.x,v.y):c.moveTo(v.x,v.y));c.stroke();c.strokeStyle=style==='hospital'?'rgba(220,235,230,.22)':'rgba(130,205,175,.22)';c.lineWidth=5;c.setLineDash([36,32]);c.stroke();c.setLineDash([])}
  else{c.strokeStyle='#201b32';c.lineWidth=p.width;c.beginPath();pts.forEach((v,i)=>i?c.lineTo(v.x,v.y):c.moveTo(v.x,v.y));c.stroke();c.strokeStyle='rgba(40,210,240,.38)';c.lineWidth=8;c.setLineDash([48,36]);c.stroke();c.setLineDash([]);c.strokeStyle='rgba(255,70,180,.26)';c.lineWidth=4;c.beginPath();pts.forEach((v,i)=>i?c.lineTo(v.x,v.y):c.moveTo(v.x,v.y));c.stroke()}
  c.restore()}
 function drawMapWall(c,o,style){if(o.k==='tree'||o.k==='inv')return;if(o.k==='wwall'){const x=o.x,y=o.y,w=o.w,h=o.h;c.fillStyle='rgba(0,0,0,.4)';c.fillRect(x+6,y+9,w,h);_planks(c,x,y,w,h,'#4b3626',h>w);c.fillStyle='rgba(255,230,180,.16)';c.fillRect(x,y,w,3);c.fillStyle='rgba(0,0,0,.4)';c.fillRect(x,y+h-3,w,3);c.strokeStyle='#1c120b';c.lineWidth=2;c.strokeRect(x,y,w,h);return}const x=o.x,y=o.y,w=o.w,h=o.h,k=o.k;
  if(k==='water'){const g=c.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,'#163e4a');g.addColorStop(.5,'#09232e');g.addColorStop(1,'#17404a');c.fillStyle=g;c.fillRect(x,y,w,h);c.strokeStyle='rgba(140,205,220,.20)';for(let yy=y+40;yy<y+h;yy+=100){c.beginPath();c.moveTo(x+20,yy);c.quadraticCurveTo(x+w*.5,yy-22,x+w-20,yy+5);c.stroke()}return}
  if(k==='low'){c.fillStyle=style==='forest'?'#4a3524':style==='arcade'?'#59466d':'#59636a';c.fillRect(x,y,w,h);c.fillStyle='rgba(220,220,220,.18)';c.fillRect(x,y,w,Math.max(4,h*.18));return}
- const pal=style==='forest'?['#554b40','#252b29']:style==='factory'?['#697984','#27323b']:['#64547f','#29223d'];
+ const pal=style==='forest'||style==='village'||style==='manor'?['#554b40','#252b29']:style==='factory'?['#697984','#27323b']:style==='hospital'?['#9aa6a4','#3d4b4c']:style==='ruins'?['#667d70','#263c38']:['#64547f','#29223d'];
  c.save();c.fillStyle='rgba(0,0,0,.34)';c.fillRect(x+7,y+9,w,h);let g=c.createLinearGradient(x,y,x,y+h);g.addColorStop(0,pal[0]);g.addColorStop(1,pal[1]);c.fillStyle=g;rr(c,x,y,w,h,k==='ruin'||k==='crate'?8:3);c.fill();c.strokeStyle='rgba(235,240,245,.18)';c.lineWidth=2;c.stroke();
  if(k==='crate'){c.strokeStyle='rgba(35,22,12,.65)';c.lineWidth=7;c.beginPath();c.moveTo(x+8,y+8);c.lineTo(x+w-8,y+h-8);c.moveTo(x+w-8,y+8);c.lineTo(x+8,y+h-8);c.stroke();c.strokeStyle='rgba(220,175,110,.25)';c.strokeRect(x+9,y+9,w-18,h-18)}
  else if(k==='glass'){c.fillStyle='rgba(90,220,235,.18)';c.fillRect(x+5,y+5,w-10,h-10);c.strokeStyle='rgba(160,245,255,.6)';c.strokeRect(x+5,y+5,w-10,h-10)}
@@ -3074,8 +3141,8 @@ function drawMapProp0(c,o,style){const x=o.x,y=o.y,w=o.w||100,h=o.h||80,k=o.k;c.
 const MAP_ORD={wall:0,decor:1,landmark:2,tree:3,hide:4},MAP_GROUND=new Set(['carpet','rug','puddle','stain','mud','prints','hazard','glassshard','stones','vine','plankbridge','track','minitrain','bumper','cable2','web','garland','bulbs','mush2','grass','fern']);
 function MAP_SORT(a,b){return (MAP_ORD[a.type]-MAP_ORD[b.type])||((MAP_GROUND.has(a.o.k)?0:1)-(MAP_GROUND.has(b.o.k)?0:1))||((a.o.y+(a.o.h||0))-(b.o.y+(b.o.h||0)))}
 function drawMapWorld(c,camx,camy,vw,vh){
- const M=G.M,style=M.style||M.theme||'forest';let bg=style==='forest'?'#111c18':style==='factory'?'#202a31':'#171629';c.fillStyle=bg;c.fillRect(camx,camy,vw,vh);
- const step=160,x0=Math.floor(camx/step)*step,y0=Math.floor(camy/step)*step;for(let y=y0;y<camy+vh+step;y+=step)for(let x=x0;x<camx+vw+step;x+=step){const h=mapHash(x/step,y/step);if(style==='forest'){c.fillStyle=h>.86?'#263127':h<.12?'#0d1714':'#19241d';c.fillRect(x,y,step,step);if(h>.72){c.strokeStyle='rgba(130,115,75,.17)';c.beginPath();c.moveTo(x+25,y+125);c.lineTo(x+105,y+45);c.stroke()}}else if(style==='factory'){c.fillStyle=h>.8?'#3b4549':h<.15?'#1b242a':'#2a343b';c.fillRect(x,y,step,step);c.strokeStyle='rgba(190,210,220,.06)';c.strokeRect(x,y,step,step)}else{c.fillStyle=h>.8?'#302844':h<.15?'#151329':'#211d35';c.fillRect(x,y,step,step)}}
+ const M=G.M,style=M.style||M.theme||'forest';let bg=style==='forest'?'#111c18':style==='factory'?'#202a31':style==='hospital'?'#263337':style==='manor'?'#21151b':style==='ruins'?'#102b2d':style==='village'?'#29251b':'#171629';c.fillStyle=bg;c.fillRect(camx,camy,vw,vh);
+ const step=160,x0=Math.floor(camx/step)*step,y0=Math.floor(camy/step)*step;for(let y=y0;y<camy+vh+step;y+=step)for(let x=x0;x<camx+vw+step;x+=step){const h=mapHash(x/step,y/step);if(style==='forest'){c.fillStyle=h>.86?'#263127':h<.12?'#0d1714':'#19241d';c.fillRect(x,y,step,step);if(h>.72){c.strokeStyle='rgba(130,115,75,.17)';c.beginPath();c.moveTo(x+25,y+125);c.lineTo(x+105,y+45);c.stroke()}}else if(style==='factory'){c.fillStyle=h>.8?'#3b4549':h<.15?'#1b242a':'#2a343b';c.fillRect(x,y,step,step);c.strokeStyle='rgba(190,210,220,.06)';c.strokeRect(x,y,step,step)}else if(style==='hospital'){c.fillStyle=h>.8?'#354447':h<.15?'#1a292c':'#29383b';c.fillRect(x,y,step,step)}else if(style==='manor'){c.fillStyle=h>.8?'#35232a':h<.15?'#171116':'#261a20';c.fillRect(x,y,step,step)}else if(style==='ruins'){c.fillStyle=h>.8?'#2e4b45':h<.15?'#122522':'#1d3833';c.fillRect(x,y,step,step)}else if(style==='village'){c.fillStyle=h>.8?'#3d3829':h<.15?'#1c1c16':'#2c291f';c.fillRect(x,y,step,step)}else{c.fillStyle=h>.8?'#302844':h<.15?'#151329':'#211d35';c.fillRect(x,y,step,step)}}
  (M.zones||[]).forEach(z=>drawFloorZone(c,z,z.style,camx,camy,vw,vh));(M.rooms||[]).forEach(r=>{drawFloorZone(c,r,r.floor||style,camx,camy,vw,vh);if(false&&r.n&&r.x+r.w>camx-80&&r.x<camx+vw+80&&r.y+r.h>camy-80&&r.y<camy+vh+80){c.save();c.font='900 28px system-ui';c.textAlign='left';c.lineWidth=5;c.strokeStyle='rgba(0,0,0,.8)';c.strokeText(r.n,r.x+28,r.y+52);c.fillStyle=style==='arcade'?'#f4c9ff':style==='factory'?'#c7d4d8':'#d0c7aa';c.fillText(r.n,r.x+28,r.y+52);c.restore()}});
  (M.paths||[]).forEach(p=>drawMapPath(c,p,style));drawGroundDetail(c,style,camx,camy,vw,vh);
  const entries=mapVisibleEntries(M,camx,camy,vw,vh);entries.sort(MAP_SORT);
@@ -3109,6 +3176,10 @@ function ent(c,ch,x,y,flip,t,alpha,rot,sk,move=0,running=false,fear=0,jumping=0,
    Iluminación 2D simulada sobre el Canvas actual: no altera colisiones,
    sprites, cámara, habilidades ni sincronización multijugador. */
 const VISUAL_THEMES={
+ hospital:{darkness:.57,vignette:.46,playerRadius:250,playerAlpha:.96,lights:[],particleColors:['#b8c8c9','#dce5e3','#87999b']},
+ manor:{darkness:.64,vignette:.56,playerRadius:245,playerAlpha:.96,lights:[],particleColors:['#b18b70','#d2b28b','#6d4b50']},
+ ruins:{darkness:.60,vignette:.50,playerRadius:255,playerAlpha:.96,lights:[],particleColors:['#72b9a8','#a4b98c','#527c78']},
+ village:{darkness:.61,vignette:.52,playerRadius:250,playerAlpha:.96,lights:[],particleColors:['#b7a078','#8c805e','#625a43']},
  factory:{darkness:.60,vignette:.52,playerRadius:250,playerAlpha:.95,lights:[
   {x:300,y:155,r:180,a:.58,color:'255,190,112',phase:0,flicker:.06},
   {x:850,y:155,r:165,a:.48,color:'255,190,112',phase:1.7,flicker:.10},
@@ -4277,7 +4348,17 @@ function validPresence(p){if(!isObj(p)||!isObj(p.r))return false;const r=p.r;ret
    El servidor decide los cambios de escena y los envía a TODOS los sockets de la sala al mismo tiempo.
    La simulación dentro de la ronda sigue en el anfitrión (gs/gp/ga), pero el flujo de la sala ya no depende de él. */
 const COUNTDOWN_MS=180000, SELECT_MS=35000, ALLIN_MS=3000, RESULTS_MS=Number(process.env.RESULTS_MS)||90000, SEG_LEN={1:22,2:22,3:23,4:21,5:19,6:21}, REVEAL_MS=1800, KLHOST_CLOSE_MS=27000, MAX_NAME=14;
-const MAPS=['Bosque maldito','Fábrica abandonada','Salón de juegos'];
+const MAPS=['Bosque maldito','Fábrica abandonada','Salón de juegos','Hospital psiquiátrico','Mansión victoriana maldita','Ruinas antiguas','Aldea maldita'];
+
+// Datos de nivel compartidos: el cliente construye geometría y colisiones; el servidor
+// conserva la configuración canónica para validar mapas y futuras sincronizaciones.
+const MAP_LAYOUTS=Object.freeze({
+ 'Hospital psiquiátrico':{size:[9000,6000],spawnPoints:[[620,2850],[755,2850],[890,2850],[620,2995],[755,2995],[890,2995],[620,3140],[755,3140],[890,3140]],killerSpawns:[[8200,5550],[8500,5550],[7900,5550]],missions:[[1250,1900],[3300,1900],[5500,1900],[7800,1900],[1250,4200]],exit:{x:8500,y:0,w:420,h:90}},
+ 'Mansión victoriana maldita':{size:[9000,6000],spawnPoints:[[620,2850],[755,2850],[890,2850],[620,2995],[755,2995],[890,2995],[620,3140],[755,3140],[890,3140]],killerSpawns:[[8200,5550],[8500,5550],[7900,5550]],missions:[[1250,1900],[3450,1900],[5650,1900],[7800,1900],[5650,4300]],exit:{x:8500,y:0,w:420,h:90}},
+ 'Ruinas antiguas':{size:[9000,6000],spawnPoints:[[620,2850],[755,2850],[890,2850],[620,2995],[755,2995],[890,2995],[620,3140],[755,3140],[890,3140]],killerSpawns:[[8200,5550],[8500,5550],[7900,5550]],missions:[[1250,1900],[3450,1900],[5650,1900],[7800,1900],[5000,4300]],exit:{x:8500,y:0,w:420,h:90}},
+ 'Aldea maldita':{size:[9000,6000],spawnPoints:[[620,2850],[755,2850],[890,2850],[620,2995],[755,2995],[890,2995],[620,3140],[755,3140],[890,3140]],killerSpawns:[[8200,5550],[8500,5550],[7900,5550]],missions:[[5500,1900],[3300,1900],[7800,1900],[3300,4300],[7800,4300]],exit:{x:8500,y:0,w:420,h:90}}
+});
+
 const SURV_IDS=['val','dan','zoe','sam','abr','nic','lia','tom'], KILL_IDS=['cos','enl','pay','doc','wlf'], ALL_IDS=SURV_IDS.concat(KILL_IDS);
 // Configuración de cooldowns compartida: el cliente ejecuta la simulación y el servidor limita/sincroniza los valores publicados.
 const SURVIVOR_COOLDOWNS={val:[40,35],dan:[45,50],zoe:[45,65],sam:[80,65],abr:[70,70],nic:[75,60],lia:[65,65],tom:[65,65]};
@@ -4464,7 +4545,7 @@ setInterval(()=>{if(!presenceDirty)return;presenceDirty=false;const list=[...cli
 setInterval(()=>{for(const s of clients)if(!s.destroyed&&!s.writableEnded)send(s,{type:'ping'});},15000).unref();
 httpServer.listen(PORT,HOST,()=>console.log(`Supervivientes1 listo en puerto ${PORT}`));
 httpServer.on('error',err=>{console.error('Error del servidor:',err);process.exitCode=1;});
-</script><div id="rpActions" aria-label="Acciones de Roleplay"><b>ACCIONES</b><span id="rpActionButtons"></span></div><button id="rpTP" type="button" aria-label="Teletransportarse">TP</button><button id="rpInfo" type="button">INFO</button><div id="rpTPModal"><div class="card"><h2>TELETRANSPORTE</h2><p class="mut">Elige dónde explorar. El mapa se sincroniza con la sala.</p><div id="rpTPList"></div><button class="btn sm" id="rpTPClose">CERRAR</button></div></div>
+</script><script>/* Catálogo de mapas del cliente: incluye los mapas permitidos en TP de Roleplay. */const MAPS=['Bosque maldito','Fábrica abandonada','Salón de juegos','Hospital psiquiátrico','Mansión victoriana maldita','Ruinas antiguas','Aldea maldita'];</script><div id="rpActions" aria-label="Acciones de Roleplay"><b>ACCIONES</b><span id="rpActionButtons"></span></div><button id="rpTP" type="button" aria-label="Teletransportarse">TP</button><button id="rpInfo" type="button">INFO</button><div id="rpTPModal"><div class="card"><h2>TELETRANSPORTE</h2><p class="mut">Elige dónde explorar. El mapa se sincroniza con la sala.</p><div id="rpTPList"></div><button class="btn sm" id="rpTPClose">CERRAR</button></div></div>
 <script>
 /* ===== EXPANSIÓN: SKINS DE ASESINOS + ROLEPLAY LIBRE ===== */
 const KILLER_SKINS=[
