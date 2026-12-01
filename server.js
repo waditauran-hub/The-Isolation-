@@ -124,15 +124,15 @@ function validPresence(p){if(!isObj(p)||!isObj(p.r))return false;const r=p.r;ret
    El servidor decide los cambios de escena y los envía a TODOS los sockets de la sala al mismo tiempo.
    La simulación dentro de la ronda sigue en el anfitrión (gs/gp/ga), pero el flujo de la sala ya no depende de él. */
 const COUNTDOWN_MS=180000, SELECT_MS=35000, ALLIN_MS=3000, RESULTS_MS=Number(process.env.RESULTS_MS)||90000, SEG_LEN={1:22,2:22,3:23,4:21,5:19,6:21}, REVEAL_MS=1800, KLHOST_CLOSE_MS=27000, MAX_NAME=14;
-const MAPS=['Bosque maldito','Fábrica abandonada','Salón de juegos','Hospital psiquiátrico','Mansión victoriana maldita','Ruinas antiguas','Aldea maldita'];
+const MAPS=['Bosque maldito','Fábrica abandonada','Salón de juegos','Hospital psiquiátrico','Mansión embrujada','Templo maldito','Pueblo abandonado'];
 
 // Datos de nivel compartidos: el cliente construye geometría y colisiones; el servidor
 // conserva la configuración canónica para validar mapas y futuras sincronizaciones.
 const MAP_LAYOUTS=Object.freeze({
- 'Hospital psiquiátrico':{size:[9000,6000],spawnPoints:[[620,2850],[755,2850],[890,2850],[620,2995],[755,2995],[890,2995],[620,3140],[755,3140],[890,3140]],killerSpawns:[[8200,5550],[8500,5550],[7900,5550]],missions:[[1250,1900],[3300,1900],[5500,1900],[7800,1900],[1250,4200]],exit:{x:8500,y:0,w:420,h:90}},
- 'Mansión victoriana maldita':{size:[9000,6000],spawnPoints:[[620,2850],[755,2850],[890,2850],[620,2995],[755,2995],[890,2995],[620,3140],[755,3140],[890,3140]],killerSpawns:[[8200,5550],[8500,5550],[7900,5550]],missions:[[1250,1900],[3450,1900],[5650,1900],[7800,1900],[5650,4300]],exit:{x:8500,y:0,w:420,h:90}},
- 'Ruinas antiguas':{size:[9000,6000],spawnPoints:[[620,2850],[755,2850],[890,2850],[620,2995],[755,2995],[890,2995],[620,3140],[755,3140],[890,3140]],killerSpawns:[[8200,5550],[8500,5550],[7900,5550]],missions:[[1250,1900],[3450,1900],[5650,1900],[7800,1900],[5000,4300]],exit:{x:8500,y:0,w:420,h:90}},
- 'Aldea maldita':{size:[9000,6000],spawnPoints:[[620,2850],[755,2850],[890,2850],[620,2995],[755,2995],[890,2995],[620,3140],[755,3140],[890,3140]],killerSpawns:[[8200,5550],[8500,5550],[7900,5550]],missions:[[5500,1900],[3300,1900],[7800,1900],[3300,4300],[7800,4300]],exit:{x:8500,y:0,w:420,h:90}}
+ 'Hospital psiquiátrico':{size:[9000,6000],spawnPoints:[[4600,3150],[4735,3150],[4870,3150],[4600,3295],[4735,3295],[4870,3295],[4600,3440],[4735,3440],[4870,3440]],killerSpawns:[[8100,4800],[8350,4800],[7850,4650]],missions:[[1050,2700],[3200,1100],[3200,4350],[5350,1100],[8000,4350]],exit:{x:8795,y:2670,w:165,h:660,side:'right'}},
+ 'Mansión embrujada':{size:[9000,6000],spawnPoints:[[4300,3000],[4435,3000],[4570,3000],[4300,3145],[4435,3145],[4570,3145],[4300,3290],[4435,3290],[4570,3290]],killerSpawns:[[8100,5200],[8350,5200],[7850,5150]],missions:[[7800,5000],[1800,1100],[1050,3100],[5100,3100],[8000,1650]],exit:{x:8795,y:2670,w:165,h:660,side:'right'}},
+ 'Templo maldito':{size:[9000,6000],spawnPoints:[[3000,3000],[3135,3000],[3270,3000],[3000,3145],[3135,3145],[3270,3145],[3000,3290],[3135,3290],[3270,3290]],killerSpawns:[[8100,4800],[8350,4800],[7850,4650]],missions:[[950,950],[4500,1150],[2600,4450],[6100,4450],[8500,1500]],exit:{x:8795,y:2670,w:165,h:660,side:'right'}},
+ 'Pueblo abandonado':{size:[9000,6000],spawnPoints:[[5000,3400],[5135,3400],[5270,3400],[5000,3545],[5135,3545],[5270,3545],[5000,3690],[5135,3690],[5270,3690]],killerSpawns:[[8100,4800],[8350,4800],[7850,4650]],missions:[[5100,3000],[2050,2750],[3850,1600],[3900,4900],[6900,1250]],exit:{x:8795,y:2670,w:165,h:660,side:'right'}}
 });
 
 const SURV_IDS=['val','dan','zoe','sam','abr','nic','lia','tom'], KILL_IDS=['cos','enl','pay','doc','wlf'], ALL_IDS=SURV_IDS.concat(KILL_IDS);
