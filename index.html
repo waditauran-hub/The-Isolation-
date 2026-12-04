@@ -10,6 +10,14 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}html,body{width:100vw;height:100dvh;min-height:100dvh;margin:0;padding:0;background:var(--bg);color:var(--tx);font-family:system-ui,Segoe UI,Roboto,sans-serif;overflow:hidden;touch-action:none;user-select:none;overscroll-behavior:none}
 body.big{font-size:19px}
 canvas#cv{position:fixed;inset:0;width:100vw;height:100dvh;display:block;touch-action:none}
+/* Retratos decorativos del menú: lienzo pasivo, detrás de los controles. */
+#menuPortraitCanvas{position:fixed;inset:0;width:100vw;height:100dvh;display:none;pointer-events:none;z-index:2;touch-action:none}
+#title{z-index:3}
+#title .menu-visual{position:relative;z-index:5;padding:clamp(10px,2.5vw,22px);border-radius:18px;background:radial-gradient(ellipse at center,rgba(5,4,8,.72) 0%,rgba(5,4,8,.48) 62%,rgba(5,4,8,0) 100%)}
+#title #landscapeToggle,#title #landscapeNotice{position:relative;z-index:5}
+@media(max-width:520px){#title .menu-visual{max-width:min(88vw,430px)}#menuPortraitCanvas{opacity:.92}}
+@media(prefers-reduced-motion:reduce){#menuPortraitCanvas{display:none!important}}
+
 .sc{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;overflow:auto}
 .sc.on{display:flex}
 h1{font:italic 900 clamp(38px,10vw,92px)/1 Georgia,serif;letter-spacing:.06em;margin:0;color:#e8dde0;text-shadow:0 0 18px var(--rd),0 0 48px #7a0d18,0 4px 0 #000}
@@ -529,6 +537,7 @@ body.mobile-device.landscape-ui .shop>div{padding:6px;font-size:11px}
 </style>
 </head><body>
 <canvas id="cv"></canvas>
+<canvas id="menuPortraitCanvas" aria-hidden="true"></canvas>
 <div id="fxWhite" aria-hidden="true"></div><div id="fxBlack" aria-hidden="true"></div>
 <audio id="chaseMusic" src="./audio/chase.mp3" loop preload="none"></audio>
 <audio id="escapeMusic" src="./audio/escape.mp3" loop preload="none"></audio>
@@ -4258,6 +4267,101 @@ function frame(now){const dt=Math.min(.05,(now-last)/1e3);last=now;T+=dt;musicUp
    if(i==R.host){cx.font='700 10px system-ui';cx.fillStyle='#e2b84a';cx.fillText('ANFITRIÓN',sx,ty-15)}
    if(p.say&&Date.now()-p.sayT<4000){cx.font='13px system-ui';const w=Math.min(cx.measureText(p.say).width+16,220);cx.fillStyle='#000a';rr(cx,sx-w/2,ty-60,w,24,8);cx.fill();cx.fillStyle='#fff';cx.fillText(p.say.slice(0,30),sx,ty-43)}})}
  requestAnimationFrame(frame)}
+/* ===== RETRATOS GLITCH DEL MENÚ PRINCIPAL =====
+   Usa los modelos drawChar originales; un único personaje visible por fase.
+   El lienzo es pasivo y la animación se detiene fuera de la pantalla title. */
+(()=>{
+ const canvas=document.getElementById('menuPortraitCanvas');
+ if(!canvas)return;
+ const ctx=canvas.getContext('2d',{alpha:true});
+ const buffer=document.createElement('canvas');
+ const bctx=buffer.getContext('2d',{alpha:true});
+ const sequence=[
+  {id:'pay',role:'killer'}, {id:'cos',role:'killer'}, {id:'doc',role:'killer'},
+  {id:'wlf',role:'killer'}, {id:'enl',role:'killer'},
+  {id:'val',role:'survivor'}, {id:'dan',role:'survivor'}, {id:'zoe',role:'survivor'},
+  {id:'sam',role:'survivor'}, {id:'abr',role:'survivor'}, {id:'nic',role:'survivor'},
+  {id:'lia',role:'survivor'}, {id:'tom',role:'survivor'}
+ ];
+ const HOLD_MS=3750,GLITCH_MS=400;
+ let active=false,timer=0,raf=0,index=0,phaseStart=0,phase='hold',dpr=1,lastW=0,lastH=0;
+ const now=()=>performance.now();
+ function resize(){
+  const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);
+  dpr=Math.min(window.devicePixelRatio||1,1.35);
+  const pw=Math.round(w*dpr),ph=Math.round(h*dpr);
+  if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;buffer.width=pw;buffer.height=ph;lastW=w;lastH=h;if(active)drawPortrait()}
+ }
+ function drawPortrait(){
+  const item=sequence[index],ch=byId(item.id);
+  if(!ch)return;
+  const w=lastW||innerWidth,h=lastH||innerHeight;
+  bctx.setTransform(dpr,0,0,dpr,0,0);bctx.clearRect(0,0,w,h);
+  // El modelo conserva su peinado, ropa, accesorios y expresión originales.
+  const scale=Math.max(1.9,Math.min(4.05,h/190));
+  const inward=Math.max(28,Math.min(74,w*.13));
+  const x=item.role==='killer'?w+inward:-inward;
+  const y=h*.965;
+  bctx.save();
+  bctx.translate(x,y);
+  // Los asesinos miran hacia el centro desde la derecha; los supervivientes desde la izquierda.
+  if(item.role==='killer')bctx.scale(-1,1);
+  const oldMood=HD[item.id]&&HD[item.id].mood;
+  try{
+   // Expresión amistosa temporal para los supervivientes; no altera sus datos guardados.
+   if(item.role==='survivor'&&HD[item.id])HD[item.id].mood='kind';
+   drawChar(bctx,ch,0,0,scale,0,'basic',null,0,false,0,0,{noShadow:1,noBlink:1,noGlitch:1,noPortraitLabel:1});
+  }finally{if(item.role==='survivor'&&HD[item.id])HD[item.id].mood=oldMood}
+  bctx.restore();
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(buffer,0,0);
+ }
+ function clear(){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height)}
+ function scheduleNext(){
+  clearTimeout(timer);phase='hold';phaseStart=now();
+  timer=setTimeout(beginGlitch,HOLD_MS);
+ }
+ function beginGlitch(){
+  if(!active)return;
+  phase='glitch';phaseStart=now();cancelAnimationFrame(raf);raf=requestAnimationFrame(glitchFrame);
+ }
+ function glitchFrame(ts){
+  if(!active||scene!=='title'){stop();return}
+  const elapsed=ts-phaseStart,p=Math.min(1,elapsed/GLITCH_MS),w=canvas.width,h=canvas.height;
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);
+  // Base estable + pocas franjas desplazadas; sin filtros CSS ni blur por fotograma.
+  ctx.globalAlpha=1;ctx.drawImage(buffer,0,0);
+  const strips=7;
+  for(let i=0;i<strips;i++){
+   const sy=Math.random()*h,sh=Math.max(2,Math.random()*h*.075),dx=(Math.random()-.5)*Math.min(34,w*.055)* (1-p*.35);
+   ctx.drawImage(buffer,0,sy,w,sh,dx,sy,w,sh);
+   if(i%2===0){ctx.globalAlpha=.22;ctx.fillStyle=i%4===0?'#ff263d':'#48dfff';ctx.fillRect(dx,sy,w,Math.max(1,sh*.28));ctx.globalAlpha=1}
+  }
+  // Líneas CRT y destellos breves de estática.
+  ctx.globalAlpha=.16+.14*(1-p);ctx.fillStyle='#fff';
+  for(let y=0;y<h;y+=Math.max(5,Math.round(8*dpr)))if(Math.random()<.18)ctx.fillRect(0,y,w,Math.max(1,dpr));
+  ctx.globalAlpha=.18*(1-p);ctx.fillStyle='#fff';
+  for(let i=0;i<5;i++)if(Math.random()<.65)ctx.fillRect(Math.random()*w,Math.random()*h,Math.random()*w*.3+2,Math.max(2,dpr*2));
+  ctx.globalAlpha=1;
+  if(elapsed<GLITCH_MS){raf=requestAnimationFrame(glitchFrame);return}
+  index=(index+1)%sequence.length;drawPortrait();scheduleNext();
+ }
+ function stop(){
+  active=false;clearTimeout(timer);timer=0;cancelAnimationFrame(raf);raf=0;phase='idle';canvas.style.display='none';clear();
+ }
+ function start(){
+  if(active)return;active=true;canvas.style.display='block';resize();
+  // Si se vuelve al menú desde otra pantalla, el ciclo reinicia desde Crazed Clown.
+  index=0;drawPortrait();scheduleNext();
+ }
+ function sync(id){if(id==='title')start();else stop()}
+ const showNowBase=showNow;
+ showNow=function(id){const result=showNowBase(id);sync(id);return result};
+ addEventListener('resize',resize,{passive:true});
+ addEventListener('orientationchange',()=>requestAnimationFrame(resize),{passive:true});
+ // El documento arranca en el Menú Principal.
+ if(scene==='title')start();
+})();
+
 document.body.classList.toggle('big',set.big);size();renderSet();initNet();requestAnimationFrame(frame);
 setInterval(()=>{if(R&&scene=='lobby'){lastKey='';ui()}if(G&&scene=='play'&&(G.P.dead||G.P.spec||G.P.esc||G.watchMode))updateSpectatorUI()},250);
 // UI y capas DOM fuera del requestAnimationFrame: 4 Hz para HUD y 10 Hz para overlays.
