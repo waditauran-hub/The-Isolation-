@@ -4299,8 +4299,12 @@ function frame(now){const dt=Math.min(.05,(now-last)/1e3);last=now;T+=dt;musicUp
   bctx.setTransform(dpr,0,0,dpr,0,0);bctx.clearRect(0,0,w,h);
   // El modelo conserva su peinado, ropa, accesorios y expresión originales.
   const scale=Math.max(1.9,Math.min(4.05,h/190));
-  const inward=Math.max(28,Math.min(74,w*.13));
-  const x=item.role==='killer'?w+inward:-inward;
+  // Aproximación del ancho visual del modelo: 100 unidades de dibujo.
+  // Al colocar su centro a un 20% del ancho dentro del borde, queda visible
+  // alrededor del 70% del retrato en lugar de dejarlo casi totalmente fuera.
+  const portraitWidth=scale*100;
+  const inward=portraitWidth*.20;
+  const x=item.role==='killer'?w-inward:inward;
   const y=h*.965;
   bctx.save();
   bctx.translate(x,y);
