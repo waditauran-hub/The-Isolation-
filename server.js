@@ -44,10 +44,10 @@ function frame(opcode,payload=Buffer.alloc(0)){
   else{header=Buffer.alloc(10);header[0]=0x80|opcode;header[1]=127;header.writeBigUInt64BE(BigInt(n),2);}
   return Buffer.concat([header,payload]);
 }
-function send(socket,obj){if(!socket.destroyed&&!socket.writableEnded)socket.write(frame(1,Buffer.from(JSON.stringify(obj))));}
+function send(socket,obj){if(socket.destroyed||socket.writableEnded)return;const isGameState=obj&&obj.type==='gs';if(isGameState&&socket.writableLength>262144)return;socket.write(frame(1,Buffer.from(JSON.stringify(obj))));}
 function close(socket,code=1002){if(socket.destroyed)return;const p=Buffer.alloc(2);p.writeUInt16BE(code);try{socket.write(frame(8,p));}catch{}socket.end();}
 function attachWebSocket(socket){
-  socket.pid='p'+(++uid).toString(36)+Math.random().toString(36).slice(2,6);socket.rooms=new Set();socket.pres=null;socket.msgWindow=Date.now();socket.msgCount=0;socket.wsBuffer=Buffer.alloc(0);clients.add(socket);presenceDirty=true;
+  socket.pid='p'+(++uid).toString(36)+Math.random().toString(36).slice(2,6);socket.rooms=new Set();socket.pres=null;socket.msgWindow=Date.now();socket.msgCount=0;socket.wsBuffer=Buffer.alloc(0);socket.gpAt=Object.create(null);socket.gsAt=Object.create(null);clients.add(socket);presenceDirty=true;
   socket.on('data',chunk=>{
     socket.wsBuffer=Buffer.concat([socket.wsBuffer,chunk]);
     while(socket.wsBuffer.length>=2){
@@ -306,9 +306,10 @@ function handleMessage(s,raw){
  }
  let ok=false;
  if(m.type==='act'&&s!==room.host)ok=validAct(m.data);
- else if(m.type==='gp'&&s!==room.host)ok=validPosition(m.data);
+ else if(m.type==='gp'&&s!==room.host){const last=s.gpAt[m.room]||0;if(now-last<50)return;s.gpAt[m.room]=now;ok=validPosition(m.data)}
  else if(m.type==='ga'&&s!==room.host){if(room.lms&&m.data&&['mopen','mclose','mdone'].includes(m.data.t))return;ok=validGameAction(m.data);}
- else if(['st','gs','deny'].includes(m.type)&&s===room.host)ok=validState(m.type,m.data);
+ else if(m.type==='gs'&&s===room.host){const last=s.gsAt[m.room]||0;if(now-last<45)return;s.gsAt[m.room]=now;ok=validState(m.type,m.data)}
+ else if(['st','deny'].includes(m.type)&&s===room.host)ok=validState(m.type,m.data);
  if(!ok)return;
  if(m.type==='act'&&m.data.t==='join'){s.pids=s.pids||{};if(!s.pids[m.room])s.pids[m.room]=m.data.id;}
  if(m.type==='gs'){capGameCooldowns(m.data,room);if(room.R&&room.R.st==='play'&&m.data.w&&!room.R.overAt){room.R.overAt=Date.now();room.R.endVr=Math.min(6,Math.max(1,Math.floor(+m.data.vr)||5))}}
